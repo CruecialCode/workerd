@@ -1,7 +1,7 @@
-# Executor build of workerd
+# Tama's workerd
 
-This fork carries a few patches that Executor's self-hosted image needs on top of an upstream
-workerd release. Branches are named `executor/<upstream tag>`; each one starts at that tag.
+This repository carries a few patches that Tama's self-hosted server needs on top of a workerd
+release. Release branches are named `tama/<workerd tag>`.
 
 The memory patches only change behavior when enabled through `Config.memory` in `workerd.capnp`
 (see `src/workerd/server/workerd.capnp`). `Config.memory` is field `@8`: upstream added
@@ -34,7 +34,7 @@ in `src/workerd/server/factory/`), the patches are split along that boundary:
   a request, `ctx.waitUntil()` work or an actor.
 - `factory/worker-factory-rpc.c++` (`InspectorService::registerIsolate`): the inspector fix.
   Inspector-enabled reload support is for development use. Keep the inspector disabled in
-  production; Executor's image does not pass `--inspector-addr`.
+  production; Tama's image does not pass `--inspector-addr`.
 - `factory/slice-limit.{h,c++}`: the slice limit. `createEntrypoint` wraps the request's
   `NullLimitEnforcer`, and `makeIsolate` the isolate's `NullIsolateLimitEnforcer`, for a Worker
   loader's Workers only (`CompiledWorker::Impl::isDynamic`); `server/worker.rs` unloads a
@@ -83,42 +83,18 @@ in `src/workerd/server/factory/`), the patches are split along that boundary:
 
 ## Releases
 
-`.github/workflows/executor-release.yml` builds Linux x64 and arm64 release binaries on every push
-to an `executor/**` branch, runs `.github/executor/smoke-test.sh` against them, and publishes a
-GitHub release tagged `<upstream tag>-executor.<commit>` with gzipped binaries and `SHA256SUMS`.
-Consumers pin those files by SHA-256, so a published file is never changed. When the release
-already exists, a re-run checks each file it has against this build and fails if any differs; it
-then uploads the files a failed attempt left out (`SHA256SUMS` last), and succeeds only once both
-archives and `SHA256SUMS` are there. The build is not known to be reproducible bit for bit, so a
-re-run that rebuilds may be refused; to complete a partial release, use `from_run` with the run
-that published its first files.
-
-The release job first uploads the packaged files as the `release-files` artifact. Workflow tokens
-in UsefulSoftwareCo default to read-only; two runs were refused release creation (HTTP 403) before
-later runs succeeded with the same settings. If publishing is refused again, create the release
-from that artifact with `gh release create`, or use the `from_run` input once publishing works.
+`.github/workflows/tama-release.yml` builds Linux x64 and arm64 release binaries on every push to a
+`tama/**` branch, runs `.github/tama/smoke-test.sh` against them, and publishes a GitHub release
+tagged `<workerd tag>-tama.<commit>` with gzipped binaries and `SHA256SUMS`. Consumers pin those
+files by SHA-256, so a published file is never changed. When the release already exists, a re-run
+checks each file it has against this build and fails if any differs; it then uploads the files a
+failed attempt left out (`SHA256SUMS` last), and succeeds only once both archives and `SHA256SUMS`
+are there. The build is not known to be reproducible bit for bit, so a re-run that rebuilds may be
+refused; to complete a partial release, use `from_run` with the run that published its first files.
 
 The build uses standard GitHub-hosted runners and the Actions cache for Bazel's disk cache; there
-is no remote cache. A cold build takes about two hours.
+is no remote cache. A cold build takes about two hours, and a run that times out keeps its cache so
+a re-run continues from it.
 
-### Other workflows
-
-Every workflow in this repository other than `executor-release.yml` comes from upstream and is
-disabled on purpose in the repository's Actions settings, since 17 November 2026. They are
-upstream's own development workflows (tests, lint, daily releases, bots), and this fork uses only
-the release workflow. Their files are left unchanged so that upstream updates apply cleanly. To
-run one, enable it in the Actions tab or with
-`gh workflow enable <file> --repo UsefulSoftwareCo/workerd`.
-
-The workflows disabled that day: `_bazel.yml`, `_wpt.yml`, `bigbonk.yml`, `bonk.yml`, `cla.yml`,
-`codspeed.yml`, `compat-flag-docs.yml`, `coverage.yml`, `daily-release.yml`, `deps-updater.yml`,
-`experimental-workflow.yml`, `fixup.yml`, `internal-build.yml`, `issues.yml`, `labels.yml`,
-`lint.yml`, `new-pr-review.yml`, `release-python-runtime.yml`, `release-python-snapshots.yml`,
-`release.yml`, `semgrep.yml`, `test.yml`, `update-wpt.yml` and `wpt-report.yml`. Three of them
-(`bigbonk.yml`, `bonk.yml`, `new-pr-review.yml`) are not in this branch; GitHub lists them from
-other branches. A workflow that upstream adds later is not covered and may start enabled, so
-check the Actions tab after moving to a new upstream version.
-
-A push that changes only this file does not start a release build. On 17 November 2026 a manual
-run was refused with "Actions has been disabled for this repository"; Actions had to be re-enabled
-for the fork before runs started.
+The release branch carries only this workflow; workerd's own development workflows are not part of
+it.

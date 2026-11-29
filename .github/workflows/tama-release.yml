@@ -1,18 +1,18 @@
-# Builds the Executor fork of workerd for Linux (x64 and arm64) and publishes the binaries as a
-# GitHub release on this fork, with SHA-256 checksums.
+# Builds Tama's workerd for Linux (x64 and arm64) and publishes the binaries as a GitHub release
+# on this repository, with SHA-256 checksums.
 #
 # This fork does not have access to Cloudflare's remote Bazel cache or larger runners, so the
 # build runs on standard GitHub-hosted runners (4 vCPU) and relies on the GitHub Actions cache
 # for Bazel's disk cache. The cache is saved even when the build step times out, so a cold build
 # that does not fit in one job makes progress and a re-run picks up where it stopped.
-name: Executor workerd release
+name: Tama workerd release
 
 on:
   push:
     branches:
-      - 'executor/**'
+      - 'tama/**'
     paths-ignore:
-      - 'EXECUTOR.md'
+      - 'PATCHES.md'
   workflow_dispatch:
     inputs:
       from_run:
@@ -25,7 +25,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: executor-release-${{ github.ref }}-${{ inputs.from_run }}
+  group: tama-release-${{ github.ref }}-${{ inputs.from_run }}
   cancel-in-progress: false
 
 jobs:
@@ -57,7 +57,7 @@ jobs:
       # the one used to restore it even if a later setup step edits a hashed file.
       - name: Cache key
         id: cache-key
-        run: echo "prefix=executor-bazel-${{ matrix.arch }}-${{ hashFiles('.bazelversion', '.bazelrc', 'build/ci.bazelrc', 'MODULE.bazel', 'MODULE.bazel.lock', 'build/deps/*.MODULE.bazel', 'build/deps/gen/*.bzl', 'build/deps/gen/*.bazel') }}-" >> "$GITHUB_OUTPUT"
+        run: echo "prefix=tama-bazel-${{ matrix.arch }}-${{ hashFiles('.bazelversion', '.bazelrc', 'build/ci.bazelrc', 'MODULE.bazel', 'MODULE.bazel.lock', 'build/deps/*.MODULE.bazel', 'build/deps/gen/*.bzl', 'build/deps/gen/*.bazel') }}-" >> "$GITHUB_OUTPUT"
       - name: Restore Bazel disk cache
         uses: actions/cache/restore@v5
         with:
@@ -83,7 +83,7 @@ jobs:
         run: |
           cp bazel-bin/src/workerd/server/workerd /tmp/workerd
           /tmp/workerd --version
-          bash .github/executor/smoke-test.sh /tmp/workerd
+          bash .github/tama/smoke-test.sh /tmp/workerd
       - name: Upload binary
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v7
@@ -138,7 +138,7 @@ jobs:
         run: |
           set -euo pipefail
           base="v1.$(tr -d '-' < src/workerd/io/release-version.txt).1"
-          tag="${base}-executor.${SHA:0:10}"
+          tag="${base}-tama.${SHA:0:10}"
           mkdir -p /tmp/release
           for arch in linux-64 linux-arm64; do
             install -m 755 /tmp/artifacts/workerd-$arch/workerd /tmp/release/workerd-$arch
@@ -153,8 +153,7 @@ jobs:
         with:
           name: release-files
           path: /tmp/release/
-      # Workflow tokens in UsefulSoftwareCo default to read-only, and some runs have been refused
-      # release creation. If that happens, create the release from the release-files artifact.
+      # If release creation is refused, create the release from the release-files artifact.
       - name: Publish
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -163,8 +162,8 @@ jobs:
         run: |
           set -euo pipefail
           cd /tmp/release
-          base="${tag%%-executor.*}"
-          notes="Executor build of workerd ${base}, built from ${SHA} on ${GITHUB_REF_NAME}. See EXECUTOR.md on that commit for the patches applied on top of upstream ${base}."
+          base="${tag%%-tama.*}"
+          notes="Tama build of workerd ${base}, built from ${SHA} on ${GITHUB_REF_NAME}. See PATCHES.md on that commit for the patches applied on top of workerd ${base}."
           # Consumers pin these files by SHA-256, so a published file is never changed. A release that
           # already exists may be missing files a failed attempt left out (SHA256SUMS or an archive,
           # in either order): every file it has must equal this build's, the missing ones are
